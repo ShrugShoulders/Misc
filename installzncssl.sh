@@ -19,7 +19,12 @@ EXTRA_DOMAINS=("$@")
 
 ZNC_DATA="${ZNC_DATA:-$HOME/.znc}"
 ZNC_CONF="$ZNC_DATA/configs/znc.conf"
-ACME="$HOME/.acme.sh/acme.sh"
+
+# A leftover LE_WORKING_DIR from another install (often /root/.acme.sh) breaks
+# the installer for non-root users. Force everything into this user's home.
+unset LE_CONFIG_HOME LE_WORKING_DIR ACME_HOME
+export LE_WORKING_DIR="$HOME/.acme.sh"
+ACME="$LE_WORKING_DIR/acme.sh"
 
 log()  { printf '\n==> %s\n' "$*"; }
 warn() { printf 'WARNING: %s\n' "$*" >&2; }
