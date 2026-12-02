@@ -47,6 +47,25 @@ if ! command -v socat >/dev/null; then
   fi
 fi
 
+# Non-root users can't bind port 80. Give socat (and only socat) that one capability.
+if ! command -v setcap >/dev/null; then
+  if   command -v apt-get >/dev/null; then sudo apt-get install -y libcap2-bin
+  elif command -v dnf     >/dev/null; then sudo dnf install -y libcap
+  elif command -v yum     >/dev/null; then sudo yum install -y libcap
+  else die "Install setcap (libcap) manually, then re-run."
+  fi
+fi
+SOCAT_BIN="$(readlink -f "$(command -v socat)")"
+if ! getcap "$SOCAT_BIN" 2>/dev/null | grep -q cap_net_bind_service; then
+  log "Allowing socat to bind port 80"
+  sudo setcap 'cap_net_bind_service=+ep' "$SOCAT_BIN"
+fi
+
+# Something else already listening on 80 (nginx, apache) would also block validation.
+if ss -ltn 2>/dev/null | awk '{print $4}' | grep -Eq '(:|\])80$'; then
+  die "Port 80 is already in use. Stop that service during issuance, or use DNS validation."
+fi
+
 # --- 2. Firewall --------------------------------------------------------------
 log "Opening ports 80 and $ZNC_PORT"
 if command -v ufw >/dev/null && sudo ufw status | grep -q "Status: active"; then
